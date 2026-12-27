@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline Friends</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<nav></nav><h1>World map</h1><button id="w">World</button><button id="nb">Nearby</button><button id="me">Fly to me</button><div id="map"></div>
+<p>Avatars appear when you or an approved friend is free and area sharing is allowed. They move when a new ~1 km zone is shared.</p>
+<footer>Locations are rounded to ~1 km and exact coordinates are never saved. Proximity is not proof of a safe meetup.</footer>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="sky.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="app.js"></script><script src="ui.js"></script>
+<script>
+const map=new maplibregl.Map({container:'map',center:[38.75,9],zoom:1.5,maxZoom:13,style:{version:8,projection:{type:'globe'},sky:{'atmosphere-blend':.8},
+ sources:{sat:{type:'raster',tileSize:256,maxzoom:14,tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],attribution:'Sentinel-2 cloudless by EOX (modified Copernicus Sentinel data 2016)'},lines:{type:'geojson',data:{type:'FeatureCollection',features:[]}}},
+ layers:[{id:'sat',type:'raster',source:'sat'},{id:'lines',type:'line',source:'lines',paint:{'line-color':'#ffc13b','line-width':4,'line-dasharray':[2,1]}}]}});
+const marks={};let home=null,flames=[];
+const fly=z=>map.flyTo({center:home||[38.75,9],zoom:z,duration:2500});
+$('#w').onclick=()=>fly(1.5);$('#nb').onclick=()=>fly(11);$('#me').onclick=()=>home?fly(13):alert('Tap I’m free with area sharing allowed first');
+map.on('load',async()=>{window.myAvatar=(await db.auth.getUser()).data.user?.user_metadata.avatar;start(null,({me,p,f,a,name})=>{
+ const live=a.filter(x=>x.approx_lat!=null&&x.is_free&&new Date(x.expires_at)>new Date()),spot={};
+ Object.keys(marks).forEach(id=>{if(!live.some(x=>x.child_id===id)){marks[id].remove();delete marks[id]}});
+ live.forEach((x,i)=>{const id=x.child_id,at=spot[id]=[x.approx_lng,x.approx_lat];
+  if(id===me.id||p.some(k=>k.id===id&&k.parent_id===me.id))home=at;
+  if(!marks[id]){const e=document.createElement('div'),tag=document.createElement('span');tag.textContent=name(id);e.className='pin';e.append(cube(id,id===me.id?window.myAvatar:null),tag);e.onclick=()=>map.flyTo({center:marks[id].getLngLat(),zoom:13});marks[id]=new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat(at).addTo(map)}
+  marks[id].setLngLat(at).setOffset([(i%4)*55,0])});
+ flames.forEach(m=>m.remove());flames=[];
+ const pairs=f.filter(x=>x.status==='active'&&spot[x.child_a_id]&&spot[x.child_b_id]);
+ map.getSource('lines').setData({type:'FeatureCollection',features:pairs.map(x=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[spot[x.child_a_id],spot[x.child_b_id]]}}))});
+ pairs.filter(x=>x.streak_count>=2&&Date.now()-new Date(x.last_meetup_date)<1728e5).forEach(x=>{const A=spot[x.child_a_id],B=spot[x.child_b_id];flames.push(new maplibregl.Marker({element:flame(x.streak_count),offset:[0,-80]}).setLngLat([(A[0]+B[0])/2,(A[1]+B[1])/2]).addTo(map))});
+})});
+</script>

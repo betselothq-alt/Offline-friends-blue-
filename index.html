@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline Friends</title><link rel="stylesheet" href="style.css">
+<nav></nav><h1>Offline Friends</h1>
+<button data-t="p">Parent</button><button data-t="c">Child sign in</button><button data-t="n">New child</button>
+<div class="card" id="p"><h2>Parent</h2><input id="n" placeholder="Your name (new accounts)"><input id="e" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><br><button id="in">Sign in</button><button id="up">Create account</button></div>
+<div class="card" id="c" hidden><h2>Child sign in</h2><p>Use the username and secret code you chose. The link code is not a password.</p><input id="u" placeholder="Username" autocapitalize="off"><input id="cp" type="password" placeholder="Secret code"><br><button id="kid">Sign in</button></div>
+<div class="card" id="n2" hidden><h2>Join for the first time</h2><input id="lc" placeholder="Link code from your parent" autocapitalize="characters"><input id="nu" placeholder="Choose a username" autocapitalize="off"><input id="np" type="password" placeholder="Choose a secret code (8+)"><input id="kn" placeholder="Nickname"><br><button id="new">Join</button></div>
+<footer>Locations are rounded to ~1 km and exact coordinates are never saved. Proximity is not proof of a safe meetup.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="sky.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="app.js"></script><script src="ui.js"></script>
+<script>
+const go=async q=>{await run(q);const{data}=await db.auth.getSession();if(!data.session)return alert('Turn Confirm email off in Supabase, then try again.');const p=await run(db.from('profiles').select('role').eq('id',data.session.user.id).single());location.href=p.role+'.html'+location.search};
+const kid=(u,p)=>{const n=$(u).value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(n)){alert('Username: 3 to 20 letters or numbers, no spaces');return}return{email:n+'@'+KID_DOMAIN,password:$(p).value}};
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>['p','c','n2'].forEach(i=>$('#'+i).hidden=i!==(b.dataset.t==='n'?'n2':b.dataset.t)));
+$('#in').onclick=()=>go(db.auth.signInWithPassword({email:$('#e').value.trim(),password:$('#pw').value}));
+$('#up').onclick=()=>go(db.auth.signUp({email:$('#e').value.trim(),password:$('#pw').value,options:{data:{name:$('#n').value||'Parent'}}}));
+$('#kid').onclick=()=>{const k=kid('#u','#cp');if(k)go(db.auth.signInWithPassword(k))};
+$('#new').onclick=()=>{const k=kid('#nu','#np'),link=$('#lc').value.trim(),name=$('#kn').value.trim();if(!k)return;if(k.password.length<8||!link||!name)return alert('Fill every box. The secret code needs 8 or more characters.');go(db.auth.signUp({...k,options:{data:{name,link}}}))};
+</script>

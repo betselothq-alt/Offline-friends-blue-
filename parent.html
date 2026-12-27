@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline Friends</title><link rel="stylesheet" href="style.css">
+<nav></nav>
+<h1>Parent dashboard</h1><button id="code">New child link code</button><p id="out"></p>
+<div class="card"><h2>Invite a family</h2><select id="k"></select><input id="inv" placeholder="Their child's invite code"><button id="req">Request connection</button></div><main></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="sky.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="app.js"></script><script src="ui.js"></script>
+<script>
+$('#inv').value=new URLSearchParams(location.search).get('invite')||'';
+$('#code').onclick=async()=>$('#out').textContent='Link code (1 hour, one use): '+await run(db.rpc('make_link_code'));
+$('#req').onclick=async()=>{await run(db.rpc('request_friend',{kid:$('#k').value,code:$('#inv').value}));location.reload()};
+start('parent',({me,p,f,a,m,name})=>{
+ const kids=p.filter(x=>x.parent_id===me.id),mine=i=>kids.some(k=>k.id===i),main=$('main'),old=$('#k').value;
+ $('#k').replaceChildren(...kids.map(k=>new Option(k.display_name,k.id)));if(old)$('#k').value=old;main.replaceChildren();
+ const card=(t,...b)=>{const d=el('div');d.className='card';d.append(el('p',t),...b);main.append(d)};
+ const act=(label,fn,args)=>el('button',label,()=>run(db.rpc(fn,args)).then(()=>location.reload()));
+ kids.forEach(k=>{const on=a.find(x=>x.child_id===k.id)?.area_sharing_enabled,link=new URL('parent.html?invite='+k.invite_code,location.href).href;
+  card(k.display_name+' · invite code '+k.invite_code,el('button','Copy invite link',()=>navigator.clipboard.writeText(link)),act(on?'Stop area sharing':'Allow ~1 km area sharing','set_area',{kid:k.id,ok:!on}))});
+ f.filter(x=>x.status!=='revoked').forEach(x=>{const need=(mine(x.child_a_id)&&!x.parent_a_approved)||(mine(x.child_b_id)&&!x.parent_b_approved);
+  card(name(x.child_a_id)+' and '+name(x.child_b_id)+': '+x.status,...(need?[act('Approve','answer_friend',{fid:x.id,ok:true})]:[]),act(x.status==='active'?'Revoke connection':'Decline','answer_friend',{fid:x.id,ok:false}))});
+ m.filter(x=>x.status!=='declined').forEach(x=>{const need=(mine(x.requester_child_id)&&!x.parent_requester_approved)||(mine(x.recipient_child_id)&&!x.parent_recipient_approved);
+  card((x.status==='completed'?'🤝 Both checked in: ':x.status+': ')+name(x.requester_child_id)+' and '+name(x.recipient_child_id)+', '+x.proposed_place+', '+new Date(x.proposed_time).toLocaleString(),...(x.status==='completed'?[]:[...(need?[act('Approve plan','answer_meetup',{mid:x.id,ok:true})]:[]),act('Decline plan','answer_meetup',{mid:x.id,ok:false})]))});
+});
+</script>
+<footer>Locations are rounded to ~1 km and exact coordinates are never saved. Proximity is not proof of a safe meetup.</footer>
