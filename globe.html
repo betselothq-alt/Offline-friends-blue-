@@ -1,26 +1,44 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline Friends</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
-<nav></nav><h1>World map</h1><button id="w">World</button><button id="nb">Nearby</button><button id="me">Fly to me</button><div id="map"></div>
-<p>Avatars appear when you or an approved friend is free and area sharing is allowed. They move when a new ~1 km zone is shared.</p>
-<footer>Locations are rounded to ~1 km and exact coordinates are never saved. Proximity is not proof of a safe meetup.</footer>
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="sky.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="app.js"></script><script src="ui.js"></script>
+<nav></nav><div id="map"></div>
+<div class="mapbar"><button id="w">World</button><button id="nb">Nearby</button><button id="me">Fly to me</button></div>
+<footer class="mapfoot">Zones are ~1 km. Nearby scenery is made up. Proximity is not proof of a safe meetup.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="sky.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="app.js"></script><script src="ui.js"></script>
 <script>
-const map=new maplibregl.Map({container:'map',center:[38.75,9],zoom:1.5,maxZoom:13,style:{version:8,projection:{type:'globe'},sky:{'atmosphere-blend':.8},
- sources:{sat:{type:'raster',tileSize:256,maxzoom:14,tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],attribution:'Sentinel-2 cloudless by EOX (modified Copernicus Sentinel data 2016)'},lines:{type:'geojson',data:{type:'FeatureCollection',features:[]}}},
- layers:[{id:'sat',type:'raster',source:'sat'},{id:'lines',type:'line',source:'lines',paint:{'line-color':'#ffc13b','line-width':4,'line-dasharray':[2,1]}}]}});
-const marks={};let home=null,flames=[];
-const fly=z=>map.flyTo({center:home||[38.75,9],zoom:z,duration:2500});
-$('#w').onclick=()=>fly(1.5);$('#nb').onclick=()=>fly(11);$('#me').onclick=()=>home?fly(13):alert('Tap I’m free with area sharing allowed first');
-map.on('load',async()=>{window.myAvatar=(await db.auth.getUser()).data.user?.user_metadata.avatar;start(null,({me,p,f,a,name})=>{
- const live=a.filter(x=>x.approx_lat!=null&&x.is_free&&new Date(x.expires_at)>new Date()),spot={};
- Object.keys(marks).forEach(id=>{if(!live.some(x=>x.child_id===id)){marks[id].remove();delete marks[id]}});
- live.forEach((x,i)=>{const id=x.child_id,at=spot[id]=[x.approx_lng,x.approx_lat];
-  if(id===me.id||p.some(k=>k.id===id&&k.parent_id===me.id))home=at;
-  if(!marks[id]){const e=document.createElement('div'),tag=document.createElement('span');tag.textContent=name(id);e.className='pin';e.append(cube(id,id===me.id?window.myAvatar:null),tag);e.onclick=()=>map.flyTo({center:marks[id].getLngLat(),zoom:13});marks[id]=new maplibregl.Marker({element:e,anchor:'bottom'}).setLngLat(at).addTo(map)}
-  marks[id].setLngLat(at).setOffset([(i%4)*55,0])});
- flames.forEach(m=>m.remove());flames=[];
- const pairs=f.filter(x=>x.status==='active'&&spot[x.child_a_id]&&spot[x.child_b_id]);
- map.getSource('lines').setData({type:'FeatureCollection',features:pairs.map(x=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[spot[x.child_a_id],spot[x.child_b_id]]}}))});
- pairs.filter(x=>x.streak_count>=2&&Date.now()-new Date(x.last_meetup_date)<1728e5).forEach(x=>{const A=spot[x.child_a_id],B=spot[x.child_b_id];flames.push(new maplibregl.Marker({element:flame(x.streak_count),offset:[0,-80]}).setLngLat([(A[0]+B[0])/2,(A[1]+B[1])/2]).addTo(map))});
-})});
+const T=THREE,{mat,blocks,sheep,walk,grass,part,rnd}=VX,box=document.querySelector('#map');
+const R=new T.WebGLRenderer(),S=new T.Scene(),C=new T.PerspectiveCamera(50,1,.5,600),world=new T.Group(),town=new T.Group(),people=new T.Group();
+box.append(R.domElement);S.background=new T.Color(0x9fd0ff);S.add(world,town,people,new T.HemisphereLight(0xffffff,0x556070,1.1));town.visible=false;
+// Continents from Natural Earth (public domain), one block per 2 degrees
+const bits=atob('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAfAP8HAAAAAAAAAAAAAAAAAAAAAADo//z//wcAAAAAAAACAAAAAAAAAAAAhvvw//8PAPABAAAAwAMAAAAAAAAAwADkw////wEABAAAAABgAAAAAAAAAADAUT8A/v8PAAAAAAwA/j8AuAEAAAAAcBHtDcD/fwAAAAAwAPz/fwMAABCAAQD5w/wD8P8FAAAcAIL7//9//xOAAP/ff0668QD/HwAA+A8At///////v3/w/////x8++B8AAOD/1//7////////jP////+/+AE/gAcAn9f//////////w/w/////wEs4AEAAHz+////////////gL////8HeAAcAADg5///////////9ADgAf7/f4AnAAAAAH78////////H0QAAAiA//8f8AcAAIBB4////////38ADwAQAOD//5//AQAAHAT/////////A3AAAAAA/v//+T8AAGDz//////////8DAQAAAMD/////AwAAsP//////////LwAAAAAA6P///2IAAAD+//////////8CAAAAAAD///8/CAAA4P//////////JwAAAAAA8P///wYAAAD+/unz/////z8AAAAAAAD///8HAAAA/pgPPP//////MQAAAAAA8P//PwAAAMBD9v7n/////wcBAAAAAAD///8AAAAAPkD7f/7///8hEAAAAAAA4P//DwAAAIDhAv/n////f8YAAAAAAAD8//8AAAAA+AdE//////8jDwAAAAAAgP//AwAAAMD/APD/////PxgAAAAAAADw/x8AAAAA/n/v//////8HAAAAAAAAAPwDAgAAAOD////7////fwAAAAAAAACgHyAAAACA//9/f/7///8DAAAAAAAAAPQBAAAAAPj//+cv+P//PwAAAAAAAAAAHjAAAADA/////g/+//8EAAAAAAAAAOBhCAAAAP7//99/4D//AAAAAAAAAAAAPAMEAADA////+Qf84BcAAAAAAAAAAAA/AAAAAPz//58fgAf+QAAAAAAAAAAAAA8AAADg////ewA4gA8EAAAAAAAAAADAAAAAAPz//38BgAP4QQAAAAAAAAAAAAgPAADA////zwAwgAwQAAAAAAAAAAAA9Q8AAPj///8HAAVIAAAAAAAAAAAAAID/AQAA////fwBAAAAQAAAAAAAAAAAA+P8AAGDh//8DAAA0GAAAAAAAAAAAAID/HwAAAPj/HwAAgMIBAAAAAAAAAAAA/P8BAACA//8AAAAYXgAAAAAAAAAAAMD/fwAAAPz/BwAAAOOBAQAAAAAAAAAA/P8/AACA/z8AAABgbtQBAAAAAAAAAOD//w8AAPD/AwAAAAQIeAAAAAAAAAAA/P//AQAA/z8AAACAA4APAQAAAAAAAID//w8AAPD/AwAAAAARsEAAAAAAAAAA+P9/AAAA/j8AAAAAAAAAAAAAAAAAAAD//wcAAPD/QwAAAACAIwAAAAAAAAAA8P9/AAAA/z8EAAAAAD8GIAAAAAAAAAD8/wMAAPD/cQAAAAD4ZwAAAAAAAAAAgP8/AAAA/w8HAAAAgP8HAAAAAAAAAAD4/wMAAOD/MAAAAAD//wEBAAAAAAAAgP8PAAAA/g8DAAAA+P8fAAAAAAAAAAD4PwAAAOB/EAAAAID//wMAAAAAAAAAgP8DAAAA/AMAAAAA+P9/AAAAAAAAAAD8HwAAAMA/AAAAAID//wcAAAAAAAAAwP8BAAAA+AEAAAAA8P9/AAAAAAAAAAD8DwAAAIAPAAAAAAAP/gMAAAAAAAAAwB8AAAAAAAAAAAAAEIAfAAEAAAAAAAD+AwAAAAAAAAAAAAAA8AEgAAAAAAAA4AcAAAAAAAAAAAAAAAAAAAYAAAAAAABeAAAAAAAAAAAAAAAAwAAwAAAAAAAAwAMAAAAAAAAAAAAAAAAIgAEAAAAAAAAeAAAAAAAAAAAAAAAAAAAMAAAAAAAA4AEAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAABAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAB4AEDwn/8HAAAAAAAAAAAwAAAAAACA/P/h/////w8AAAAAAAAAwAcAAAD4////z///////PwAAAAAAHALwAACA//////////////8HAADw/y///wMAAP7/////////////HwAA+P///38AAID///////////////8AAPL/////BwAO////////////////DwAA8P////8HEPD//////////////z8AAOD/////////////////////////H/AfwP//////////////////////////////////////////////////////////////////////////////////////'),land=[],sand=[],snow=[];
+for(let r=0;r<90;r++)for(let c=0;c<180;c++){const i=r*180+c;if(!(bits.charCodeAt(i>>3)&1<<(i&7)))continue;const lat=89-r*2,lng=c*2-179,b=[c-89.5,.5+(c*7+r*13)%3*.25,r-44.5];(Math.abs(lat)>62?snow:lat>14&&lat<32&&lng>-16&&lng<60?sand:land).push(b)}
+blocks(world,land,grass);blocks(world,sand,mat(['#e5cf8e','#d8bd77','#efdca0']));blocks(world,snow,mat(['#ffffff','#e8f0f8','#dce8f4']));
+const water=mat(['#3b6fd0','#4a80dd','#3563bd','#5590e6']);water.map.wrapS=water.map.wrapT=T.RepeatWrapping;water.map.repeat.set(182,92);
+part(world,water,182,.4,92,0,0,0);
+const ground=[],trunks=[],leaves=[];for(let x=-22;x<=22;x++)for(let z=-22;z<=22;z++){const pond=(x+9)**2+(z-8)**2<14;if(!pond)ground.push([x,-.5,z]);if(!pond&&Math.abs(x)>2&&Math.abs(z)>2&&Math.random()<.035){trunks.push([x,.5,z],[x,1.5,z]);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)leaves.push([x+a,2.8,z+b]);leaves.push([x,3.8,z])}}
+blocks(town,ground,grass);blocks(town,trunks,mat(['#5a3a24','#6d482e']));blocks(town,leaves,mat(['#3f7a30','#52923c','#336628']));part(town,water,9,.3,9,-9,-.8,8);
+const flock=[[4,6],[-6,-5],[10,-9],[-12,-12],[14,12],[7,-3]].map(([x,z])=>sheep(x,0,z));flock.forEach(s=>town.add(s));
+const at=new T.Vector3(),goal=new T.Vector3(19,0,-4);let dist=150,gd=110,mode='world',home=null,last=null,flames=[];
+const go=(m,x,z,d)=>{mode=m;world.visible=m==='world';town.visible=!world.visible;goal.set(x,0,z);at.copy(goal);gd=d;if(last)draw(last)};
+document.querySelector('#w').onclick=()=>go('world',19,-4,110);
+document.querySelector('#nb').onclick=()=>go('town',0,0,32);
+document.querySelector('#me').onclick=()=>{if(!home)return alert('Sign in, allow area sharing and tap I’m free first');go('world',home.approx_lng/2,-home.approx_lat/2,18)};
+function label(text){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.fillStyle='rgba(30,15,40,.75)';g.fillRect(0,0,256,64);g.fillStyle='#fff';g.font='32px monospace';g.textAlign='center';g.fillText(text,128,42);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));s.scale.set(3.6,.9,1);s.position.y=3.6;return s}
+function person(id,av,name){let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))%360;const g=new T.Group(),skin=mat([av?.skin||'#e0ac7e']),hair=mat([av?.hair||`hsl(${h},45%,28%)`]),shirt=mat([av?.shirt||`hsl(${h},60%,50%)`]),legs=mat(['#35456b']),eye=mat(['#222222']);
+ [-.2,.2].forEach(x=>{part(g,legs,.35,.8,.4,x,.4,0);part(g,shirt,.25,.85,.35,x*2.9,1.25,0);part(g,eye,.14,.12,.05,x,2.2,.46)});part(g,shirt,.8,.9,.45,0,1.25,0);part(g,skin,.9,.9,.9,0,2.15,0);part(g,hair,.95,.25,.95,0,2.62,0);g.add(label(name));return g}
+function draw(d){last=d;people.clear();flames=[];const {me,p,f,a,name}=d;
+ const live=a.filter(x=>x.approx_lat!=null&&x.is_free&&new Date(x.expires_at)>new Date()),mine=id=>id===me.id||p.some(k=>k.id===id&&k.parent_id===me.id);
+ home=live.find(x=>mine(x.child_id))||null;const spot={},o=home||live[0],clamp=v=>Math.max(-20,Math.min(20,v));
+ live.forEach((x,i)=>{const v=mode==='world'?new T.Vector3(x.approx_lng/2+(i%4)*1.5,1.2,-x.approx_lat/2):new T.Vector3(clamp(Math.round((x.approx_lng-o.approx_lng)*100)+(i%4)*2),0,clamp(Math.round((o.approx_lat-x.approx_lat)*100)));
+  const g=person(x.child_id,x.child_id===me.id?window.myAvatar:null,name(x.child_id));g.position.copy(v);people.add(g);spot[x.child_id]=v});
+ f.filter(x=>x.status==='active'&&x.streak_count>=2&&Date.now()-new Date(x.last_meetup_date)<1728e5&&spot[x.child_a_id]&&spot[x.child_b_id]).forEach(x=>{const m=spot[x.child_a_id].clone().lerp(spot[x.child_b_id],.5);
+  ['#ff5b2e','#ffc13b','#fff3a8'].forEach((c,i)=>flames.push(part(people,new T.MeshBasicMaterial({color:c}),.9-i*.25,.9-i*.2,.9-i*.25,m.x,m.y+3+i*.6,m.z)));const s=label(x.streak_count+' day flame');s.position.set(m.x,m.y+5.5,m.z);people.add(s)})}
+const P=new Map(),cv=R.domElement,zoom=k=>gd=Math.max(10,Math.min(170,gd*k));
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY])};
+cv.onpointerup=cv.onpointercancel=e=>P.delete(e.pointerId);
+cv.onpointermove=e=>{const p=P.get(e.pointerId);if(!p)return;const gap=()=>{const[a,b]=[...P.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1},before=P.size>1&&gap(),dx=e.clientX-p[0],dy=e.clientY-p[1];P.set(e.pointerId,[e.clientX,e.clientY]);
+ if(P.size>1)zoom(before/gap());else{goal.x-=dx*gd*.0015;goal.z-=dy*gd*.0018}};
+cv.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9)};
+const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};addEventListener('resize',size);size();
+R.setAnimationLoop(t=>{at.lerp(goal,.1);dist+=(gd-dist)*.08;C.position.set(at.x,dist*.75,at.z+dist*.65);C.lookAt(at);if(town.visible)flock.forEach(s=>walk(s,t));flames.forEach((f,i)=>{f.rotation.y=t/300+i;f.scale.y=.8+Math.sin(t/90+i)*.2});R.render(S,C)});
+(async()=>{window.myAvatar=(await db.auth.getUser()).data.user?.user_metadata.avatar;await start(null,draw)})().catch(()=>alert('The map works, but friends could not load. Check the sign-in and Supabase connection.'));
 </script>
