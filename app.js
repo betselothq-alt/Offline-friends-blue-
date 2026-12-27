@@ -1,4 +1,4 @@
-const URL_ = 'PASTE_PROJECT_URL', KEY = 'PASTE_ANON_OR_PUBLISHABLE_KEY'; // never the service_role or secret key
+const URL_ = 'https://obggcyygezksmlmidvua.supabase.co', KEY = 'sb_publishable_G-Iy1cABfNttPS6ZCua4ww_Rykcv3Xm'; // never the service_role or secret key
 const KID_DOMAIN = 'kids.offlinefriends.invalid';
 const db = supabase.createClient(URL_, KEY);
 const $ = s => document.querySelector(s);
