@@ -9,12 +9,15 @@
   };
   window.flame = n => make('span', 'flame', String(n));
   window.alert = msg => { const t = make('div', 'toast', msg); t.setAttribute('role', 'alert'); document.body.append(t); setTimeout(() => t.remove(), 4500); };
+  /* From Uiverse.io by abdulla_5145 - https://uiverse.io/abdulla_5145/pretty-squid-19
+     MIT License, Copyright (c) abdulla_5145 (Abdulla Khaleel) */
   if (!sessionStorage.getItem('seen')) {
-    const l = make('div', 'loader'), k = make('div', 'cube grass'); ['front', 'back', 'left', 'right', 'top'].forEach(f => k.append(make('i', f)));
-    l.append(k, make('p', '', 'Building your world…'), make('div', 'bar')); document.body.append(l);
-    setTimeout(() => { l.remove(); sessionStorage.setItem('seen', 1); }, 2200);
+    const l = make('div', 'ofl-screen');
+    l.innerHTML = '<div class="ofl-loader"><div class="ofl-bounce"><div class="ofl-cube">' + ['top', 'bottom', 'front', 'back', 'left', 'right'].map(f => `<div class="ofl-face ofl-${f}"></div>`).join('') + '</div></div><div class="ofl-shadow"></div><div class="ofl-bar">' + '<span></span>'.repeat(10) + '</div><p class="ofl-text">Loading...</p></div>';
+    document.body.append(l);
+    setTimeout(() => { l.querySelector('p').textContent = 'Tap to enter'; l.onclick = () => { sessionStorage.setItem('seen', 1); l.remove(); }; }, 2500);
   }
-  let audio, timer;
+  let audio, next = 0, i = 0;
   const tone = (midi, at, len, vol) => {
     const o = audio.createOscillator(), g = audio.createGain();
     o.type = 'triangle'; o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
@@ -22,15 +25,21 @@
     o.connect(g).connect(audio.destination); o.start(at); o.stop(at + len);
   };
   const canon = [[50, 62, 66, 69, 78], [45, 61, 64, 69, 76], [47, 62, 66, 71, 74], [42, 61, 66, 69, 73], [43, 59, 62, 67, 71], [38, 57, 62, 66, 69], [43, 59, 62, 67, 71], [45, 61, 64, 69, 73]];
-  function play() {
-    if (timer) return; audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); let i = 0;
-    const bar = () => { const [bass, a, b, c, top] = canon[i++ % 8], t = audio.currentTime + .1; tone(bass, t, 2.2, .07); tone(top, t, 2.2, .04); [a, b, c, b].forEach((n, j) => tone(n, t + j * .5, .9, .035)); };
-    bar(); timer = setInterval(bar, 2000);
+  function begin() {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    if (!audio) {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      audio = new AC();
+      setInterval(() => {
+        if (audio.state !== 'running' || audio.currentTime < next) return;
+        const [bass, a, b, c, top] = canon[i++ % 8], t = audio.currentTime + .05; next = t + 1.95;
+        tone(bass, t, 2.2, .14); tone(top, t, 2.2, .09); [a, b, c, b].forEach((n, j) => tone(n, t + j * .5, .9, .08));
+      }, 100);
+    }
+    audio.resume();
   }
-  const stop = () => { clearInterval(timer); timer = null; audio?.suspend(); };
-  const music = make('button', 'music', '♪ Music'); document.body.append(music);
-  music.onclick = () => { const on = !timer; localStorage.setItem('music', on ? '1' : ''); on ? play() : stop(); };
-  document.addEventListener('pointerdown', e => { if (e.target !== music && localStorage.getItem('music')) play(); }, { once: true });
+  ['click', 'touchend', 'keydown'].forEach(e => document.addEventListener(e, begin, true));
+  begin();
 
   (async () => {
     const { data: { user } } = await db.auth.getUser(); if (!user) return;
