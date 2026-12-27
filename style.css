@@ -1,0 +1,16 @@
+@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap');
+html{min-height:100%;background:linear-gradient(#9a6fa8,#ee9c9a 35%,#ffc98a 60%,#5a3a52 100%) fixed}
+body{font-family:'Pixelify Sans',ui-monospace,monospace;color:#fff3df;max-width:660px;margin:auto;padding:16px;perspective:1100px}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+h1,h2{margin:8px 0;color:#ffe2a8;text-shadow:3px 3px 0 #4a2342}
+nav{display:flex;gap:10px;align-items:center}nav a{color:#fff3df;background:#3b2140;padding:8px 12px;border-bottom:5px solid #1f0f24}
+.card,body>h1,body>p{background:#3b2140e6;padding:12px 14px}
+.card{margin:16px 0;border:4px solid;border-color:#8b5a7c #1f0f24 #1f0f24 #8b5a7c;box-shadow:10px 12px 0 #1f0f2466;transform-style:preserve-3d;transition:transform .2s}
+.card:focus-within,.card:hover{transform:rotateX(2deg) translateZ(14px)}
+input,select,button{font:inherit;padding:10px;margin:5px 5px 5px 0;min-height:46px;border-radius:0}
+input,select{background:#fff3df;color:#3b2140;border:4px solid;border-color:#7a536f #fff #fff #7a536f;max-width:100%}
+button{background:#4f8a45;color:#fff;border:3px solid;border-color:#86bd6d #2c5329 #2c5329 #86bd6d;box-shadow:0 7px 0 #23371f;text-shadow:2px 2px 0 #23371f;cursor:pointer;margin-bottom:12px}
+button:active{transform:translateY(6px);box-shadow:0 1px 0 #23371f}
+:focus-visible{outline:3px solid #ffe2a8}
+footer{background:#3b2140e6;padding:10px;font-size:13px;margin-top:20px}
+@media(prefers-reduced-motion:reduce){.card{transition:none;transform:none!important}}

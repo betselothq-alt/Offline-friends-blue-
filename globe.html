@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline Friends</title><link rel="stylesheet" href="style.css">
+<nav></nav>
+<h1>Globe</h1><button id="w">World</button><button id="nb">Nearby</button><button id="me">Fly to me</button><div id="g" style="height:65vh;touch-action:none"></div><p>Zones are drawn far larger than real and spread apart so you can see them.</p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="sky.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="app.js"></script>
+<script>
+const T=THREE,box=$('#g'),R=new T.WebGLRenderer({antialias:true,alpha:true}),S=new T.Scene(),C=new T.PerspectiveCamera(45,1,.01,50),G=new T.Group(),U={t:{value:0}};box.append(R.domElement);
+const v=(la,lo,r=2)=>new T.Vector3().setFromSphericalCoords(r,(90-la)*Math.PI/180,lo*Math.PI/180);
+const flat=(c,o=1)=>new T.MeshBasicMaterial({color:c,transparent:o<1,opacity:o});
+const N=5200,earth=new T.InstancedMesh(new T.BoxGeometry(.1,.1,.12),new T.MeshLambertMaterial(),N),o=new T.Object3D(),trees=[];
+for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,q=Math.sqrt(1-y*y),g=i*2.39996,x=q*Math.cos(g),z=q*Math.sin(g);
+ const n=Math.sin(x*5)*Math.sin(y*6+x*3)+Math.sin(z*7+y*2)*.6+Math.sin(x*17)*Math.sin(z*15)*.2,land=n>.15,r=land?1.97+Math.min(.06,(n-.15)*.09):1.94;
+ o.position.set(x,y,z).multiplyScalar(r);o.lookAt(0,0,0);o.updateMatrix();earth.setMatrixAt(i,o.matrix);
+ earth.setColorAt(i,new T.Color(Math.abs(y)>.9?0xfff1ee:!land?[0x4a6fc0,0x5a7fca][i%2]:n<.25?0xf0cf8a:[0x4f8a45,0x66a04c,0x3f7440][i%3]));
+ if(land&&n>.5&&i%9===0)trees.push(o.position.clone().setLength(r+.1))}
+const wood=new T.InstancedMesh(new T.BoxGeometry(.07,.07,.07),new T.MeshLambertMaterial({color:0x9a4f30}),trees.length);
+trees.forEach((t,i)=>{o.position.copy(t);o.lookAt(0,0,0);o.updateMatrix();wood.setMatrixAt(i,o.matrix)});
+const sunlight=new T.DirectionalLight(0xffb070,.7);sunlight.position.set(-4,3,5);S.add(earth,wood,G,new T.HemisphereLight(0xffe0d0,0x50306a,.85),sunlight);
+let goal=v(9,39,1),dir=goal.clone(),gd=6,d=6,home=[9,39],down,moved=0;
+const fly=(z,p=home)=>{goal=v(p[0],p[1],1);gd=z};$('#w').onclick=()=>fly(6);$('#nb').onclick=()=>fly(3.2);$('#me').onclick=()=>fly(2.6);
+const P=new Map(),cv=R.domElement;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(!P.size)moved=0;P.set(e.pointerId,[e.clientX,e.clientY])};
+cv.onpointermove=e=>{const p=P.get(e.pointerId);if(!p)return;const gap=()=>{const[a,b]=[...P.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])},before=P.size>1&&gap(),dx=e.clientX-p[0],dy=e.clientY-p[1];P.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(P.size>1){moved=99;gd=Math.min(8,Math.max(2.4,2+(gd-2)*before/gap()))}else{const s=new T.Spherical().setFromVector3(goal);s.theta-=dx*.002*(gd-2);s.phi=Math.min(3,Math.max(.14,s.phi-dy*.002*(gd-2)));goal.setFromSpherical(s)}};
+cv.onpointerup=cv.onpointercancel=e=>{P.delete(e.pointerId);if(moved>8||e.type!=='pointerup')return;const r=cv.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},C);const h=ray.intersectObject(earth)[0];if(h){goal=h.point.normalize();gd=Math.min(gd,3.2)}};
+cv.onwheel=e=>{e.preventDefault();gd=Math.min(8,Math.max(2.4,gd+e.deltaY*.003))};
+start(null,({me,p,f,a,m})=>{
+ G.clear();const spot={},live=a.filter(x=>x.approx_lat!=null&&x.is_free&&new Date(x.expires_at)>new Date());
+ live.forEach((x,i)=>{const at=spot[x.child_id]=[x.approx_lat+(i%3)*1.5,x.approx_lng+i*1.5];const dome=new T.Mesh(new T.BoxGeometry(.1,.1,.1),flat(0x2fc4a5,.45));dome.position.copy(v(...at,2.1));dome.lookAt(0,0,0);G.add(dome);if(x.child_id===me.id||p.some(k=>k.id===x.child_id&&k.parent_id===me.id))home=at});
+ f.filter(x=>x.status==='active'&&spot[x.child_a_id]&&spot[x.child_b_id]).forEach(x=>{const A=v(...spot[x.child_a_id],2.12),B=v(...spot[x.child_b_id],2.12),c=new T.QuadraticBezierCurve3(A,A.clone().add(B).setLength(2.25),B);
+  const met=m.some(y=>y.status==='completed'&&[x.child_a_id,x.child_b_id].includes(y.requester_child_id)&&[x.child_a_id,x.child_b_id].includes(y.recipient_child_id));
+  G.add(new T.Mesh(new T.TubeGeometry(c,32,.004,6),flat(met?0xf2b417:0x326b4b)));
+  if(x.streak_count>=3&&Date.now()-new Date(x.last_meetup_date)<1728e5){const ring=new T.Mesh(new T.TorusGeometry(.07,.008,8,48),new T.ShaderMaterial({uniforms:{t:U.t,n:{value:x.streak_count}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float t,n;varying vec2 u;void main(){gl_FragColor=vec4(.55+.45*cos(6.283*(n*.19+u.x*.3+t*.1+vec3(0.,.33,.67))),1.);}'}));ring.position.copy(c.getPoint(.5));ring.lookAt(0,0,0);G.add(ring)}});
+});
+new ResizeObserver(()=>{R.setSize(box.clientWidth,box.clientHeight);C.aspect=box.clientWidth/box.clientHeight;C.updateProjectionMatrix()}).observe(box);
+R.setAnimationLoop(t=>{U.t.value=t/1000;dir.lerp(goal,.08).normalize();d+=(gd-d)*.08;C.position.copy(dir).multiplyScalar(d);C.lookAt(0,0,0);R.render(S,C)});
+</script>
+<footer>Locations are rounded to ~1 km and exact coordinates are never saved. Proximity is not proof of a safe meetup.</footer>
